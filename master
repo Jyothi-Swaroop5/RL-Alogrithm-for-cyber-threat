@@ -1,0 +1,123 @@
+
+AlienVault OTX status: {result['otx_status']}
+OTX pulse count: {result.get('otx_pulses')}
+
+APPROXIMATE LOCATION
+Location API status: {result['location_status']}
+City: {result.get('city')}
+Region: {result.get('region')}
+Country: {result.get('country')}
+Country code: {result.get('country_code')}
+Latitude: {result.get('latitude')}
+Longitude: {result.get('longitude')}
+Postal code: {result.get('postal_code')}
+Timezone: {result.get('timezone')}
+Organization: {result.get('organization')}
+ISP: {result.get('isp')}
+
+MODEL RESULTS
+Anomaly score (0 to 1): {result['anomaly_score']}
+Overall threat score: {result['threat_score']}/100
+Risk level: {result['risk_level']}
+
+MULTI-AGENT RECOMMENDATIONS
+Threat Detection Agent: {result['detection_agent']}
+Response Intelligence Agent: {result['response_agent']}
+Security Monitoring Agent: {result['monitoring_agent']}
+
+FINAL COORDINATOR RECOMMENDATION
+{result['final_decision']}
+
+API messages:
+{result.get('api_errors')}
+
+{result.get('warning', '')}
+
+IMPORTANT NOTES
+- IP geolocation is approximate, not a person's exact location.
+- Autoencoder and PPO agents use synthetic demonstration training data.
+- The three PPO agents are independently trained.
+- The final coordinator uses predefined thresholds.
+- Isolation is simulated; this project does not block IP addresses.
+- A local IP is accepted as input, but this application does not scan
+  the local device, router, or network.
+"""
+
+    figure, axis = plt.subplots(figsize=(7, 4))
+    abuse_score = result.get("abuse_score")
+    abuse_value = safe_number(abuse_score) if abuse_score is not None else 0
+    labels = ["Abuse score", "Anomaly score", "Threat score"]
+    values = [
+        abuse_value,
+        result["anomaly_score"] * 100,
+        result["threat_score"]
+    ]
+    axis.bar(labels, values)
+    axis.set_ylim(0, 100)
+    axis.set_ylabel("Score")
+    axis.set_title("Cyber Threat Analysis")
+    figure.tight_layout()
+
+    map_figure = make_map(result)
+    return report, figure, map_figure, get_history()
+
+# 15. CSV export
+def export_report():
+    filename = "cyber_threat_intelligence_history.csv"
+    get_history().to_csv(filename, index=False)
+    return filename
+
+
+# 16. Streamlit dashboard
+st.title("AI-Based Cyber Threat Intelligence System")
+st.subheader("Multi-Agent Deep Reinforcement Learning for Adaptive Cyber Defense")
+st.write(
+    "Enter a public IP (example: 8.8.8.8) or a local/private IP "
+    "(example: 192.168.1.1) and select **Analyze IP**."
+)
+
+with st.sidebar:
+    st.header("API Configuration")
+    st.caption(
+        "For public-IP intelligence, add ABUSEIPDB_KEY and OTX_KEY "
+        "under Streamlit app Secrets. Local IPs skip these APIs."
+    )
+    st.caption("Model training runs when the app starts.")
+
+ip_input = st.text_input(
+    "IP Address",
+    placeholder="8.8.8.8 or 192.168.1.1"
+)
+
+if st.button("Analyze IP", type="primary"):
+    with st.spinner("Analyzing IP and preparing agent recommendations..."):
+        report, chart, map_figure, history = build_dashboard_outputs(ip_input)
+
+    if chart is None:
+        st.error(report)
+    else:
+        st.success("IP analysis completed.")
+        st.text_area("Threat Intelligence Report", report, height=620)
+
+        col1, col2 = st.columns(2)
+        with col1:
+            st.pyplot(chart, use_container_width=True)
+        with col2:
+            st.plotly_chart(map_figure, use_container_width=True)
+
+        st.subheader("Previous Investigation History")
+        st.dataframe(history, use_container_width=True)
+
+st.divider()
+st.subheader("Previous Investigation History")
+st.dataframe(get_history(), use_container_width=True)
+
+st.subheader("Export Investigation History")
+csv_data = get_history().to_csv(index=False).encode("utf-8")
+st.download_button(
+    "Download CSV Report",
+    data=csv_data,
+    file_name="cyber_threat_intelligence_history.csv",
+    mime="text/csv"
+)
+
